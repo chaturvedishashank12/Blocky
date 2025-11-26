@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brokly - Kids Coding Adventure</title>
+
+    <!-- SDKs (Preserved) -->
+    <script src="/_sdk/element_sdk.js"></script>
+    <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Blockly -->
+    <script src="https://unpkg.com/blockly/blockly.min.js"></script>
+
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- Prism for Code Highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #1e293b;
+            overflow: hidden;
+        }
+
+        .game-canvas {
+            image-rendering: pixelated;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Blockly Overrides for Dark Theme */
+        .blocklySvg {
+            background-color: #0f172a;
+        }
+
+        .blocklyToolboxDiv {
+            background-color: #1e293b;
+            border-right: 1px solid #334155;
+        }
+
+        .blocklyFlyoutBackground {
+            fill: #1e293b;
+            fill-opacity: 0.9;
+        }
+
+        .blocklyTreeLabel {
+            color: #e2e8f0;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 16px;
+        }
+
+        .blocklyTreeRow:hover {
+            background-color: #334155 !important;
+        }
+
+        .blocklyTreeRow.blocklyTreeSelected {
+            background-color: #2563eb !important;
+        }
+
+        /* Animations */
+        @keyframes float {
+            0% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-5px);
+            }
+
+            100% {
+                transform: translateY(0px);
+            }
+        }
+
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .star-pop {
+            animation: starPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            opacity: 0;
+            transform: scale(0);
+        }
+
+        @keyframes starPop {
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+
+<body class="h-screen flex flex-col text-white">
+
+    <!-- Header -->
+    <header class="h-16 bg-slate-800 border-b border-slate-700 flex items-center justify-between px-6 z-10 shadow-lg">
+        <div class="flex items-center gap-4">
+            <div
+                class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center text-2xl shadow-lg shadow-blue-500/50 animate-float">
+                🧩</div>
+            <h1 class="text-2xl font-bold tracking-wide text-blue-100">Brokly <span
+                    class="text-blue-500">Adventure</span></h1>
+
+            <!-- View Toggle -->
+            <div class="flex bg-slate-900 rounded-lg p-1 ml-4 border border-slate-700">
+                <button id="view-blocks"
+                    class="px-4 py-1 rounded-md bg-blue-600 text-white text-sm font-bold transition-colors">Blocks</button>
+                <button id="view-code"
+                    class="px-4 py-1 rounded-md text-slate-400 hover:text-white text-sm font-bold transition-colors">JavaScript</button>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 bg-slate-900 p-1 rounded-xl border border-slate-700">
+            <button id="prev-level"
+                class="p-2 hover:bg-slate-700 rounded-lg transition-colors text-slate-400 hover:text-white disabled:opacity-30">◀</button>
+            <div class="px-4 font-bold text-lg min-w-[140px] text-center flex flex-col leading-none justify-center">
+                <span class="text-xs text-slate-500 uppercase tracking-wider">Mission</span>
+                <div><span id="current-stage" class="text-blue-400">1</span> <span class="text-slate-500">/</span> 10
+                </div>
+            </div>
+            <button id="next-level"
+                class="p-2 hover:bg-slate-700 rounded-lg transition-colors text-slate-400 hover:text-white disabled:opacity-30">▶</button>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1 rounded-lg border border-slate-700">
+                <span class="text-xs text-slate-400">Speed</span>
+                <input type="range" id="speed-slider" min="1" max="5" value="3" class="w-20 accent-blue-500">
+            </div>
+            <button id="sound-toggle" class="p-2 bg-slate-700 rounded-lg hover:bg-slate-600 transition-colors"
+                title="Toggle Sound">
+                🔊
+            </button>
+            <button id="reset-progress" class="text-xs text-slate-500 hover:text-red-400 underline"
+                title="Reset All Progress">
+                Reset Save
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex overflow-hidden relative">
+
+        <!-- View: Blockly Workspace -->
+        <div id="view-workspace" class="flex-1 relative group">
+            <div id="blocklyDiv" class="absolute inset-0"></div>
+        </div>
+
+        <!-- View: Code Preview (Hidden by default) -->
+        <div id="view-javascript" class="flex-1 bg-[#1e1e1e] p-8 hidden overflow-auto">
+            <h3 class="text-slate-400 font-bold mb-4">Generated JavaScript:</h3>
+            <pre><code id="code-display" class="language-javascript"></code></pre>
+        </div>
+
+        <!-- Right: Game Stage -->
+        <div class="w-[450px] bg-slate-900 border-l border-slate-700 flex flex-col shadow-2xl z-10">
+
+            <!-- Game Header -->
+            <div class="p-4 border-b border-slate-800 bg-slate-800/50 flex justify-between items-start">
+                <div>
+                    <h2 class="font-bold text-lg flex items-center gap-2 text-blue-200">
+                        <span>🎮</span> Mission Control
+                    </h2>
+                    <p id="level-instruction" class="text-sm text-slate-400 mt-1 h-10 leading-tight">
+                        Get the astronaut to the star!
+                    </p>
+                </div>
+                <button id="hint-btn"
+                    class="bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20 px-3 py-1 rounded-lg text-xs font-bold border border-yellow-500/30 transition-colors">
+                    💡 Hint
+                </button>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 flex items-center justify-center bg-[#0f172a] relative p-4 overflow-hidden">
+                <canvas id="gameCanvas" width="400" height="400"
+                    class="game-canvas rounded-xl border-4 border-slate-700 bg-slate-800"></canvas>
+
+                <!-- Hint Overlay -->
+                <div id="hint-overlay"
+                    class="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden z-30"
+                    onclick="this.classList.add('hidden')">
+                    <div style="max-width:320px; padding:20px; background:rgba(17,24,39,0.9); border-radius:12px; text-align:center;">
+                        <h3 class="text-yellow-400 font-bold">Hint</h3>
+                        <p id="hint-text" class="text-sm text-slate-300 mt-2">No hint available.</p>
+                        <div class="mt-4 text-xs text-slate-500">Click anywhere to close</div>
+                    </div>
+                </div>
+
+                <!-- Win/Lose Overlay -->
+                <div id="message-overlay"
+                    class="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden z-20 transition-all duration-300">
+                    <div style="max-width:360px; padding:28px; background:rgba(17,24,39,0.95); border-radius:14px; text-align:center;">
+                        <div id="message-icon" style="font-size:48px;">🎉</div>
+                        <h3 id="message-title" class="text-2xl font-bold text-white mt-2">Level Complete!</h3>
+                        <p id="message-text" class="text-sm text-slate-300 mt-2">You reached the goal.</p>
+                        <div id="star-container" class="flex justify-center gap-2 mt-4"></div>
+                        <div class="mt-6 flex justify-center gap-3">
+                            <button id="next-btn" class="px-4 py-2 bg-blue-600 rounded text-white hidden">Next</button>
+                            <button id="retry-btn" class="px-4 py-2 bg-slate-700 rounded text-white">Retry</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="p-6 bg-slate-800 border-t border-slate-700">
+                <div class="flex gap-4">
+                    <button id="run-btn" class="px-4 py-2 bg-green-600 rounded text-white font-bold">Run</button>
+                    <button id="reset-btn" class="px-4 py-2 bg-slate-700 rounded text-white">Reset</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Game Logic & Blockly Config -->
+    <script>
+        // --- Audio System ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let soundEnabled = true;
+
+        const sounds = {
+            move: { type: 'sine', freq: 300, duration: 0.1, vol: 0.1 },
+            turn: { type: 'triangle', freq: 200, duration: 0.1, vol: 0.1 },
+            win: { type: 'sine', freq: [400, 600, 800], duration: 0.1, vol: 0.2 },
+            bump: { type: 'sawtooth', freq: 100, duration: 0.2, vol: 0.2 },
+            start: { type: 'square', freq: 440, duration: 0.2, vol: 0.1 },
+            star: { type: 'sine', freq: 1000, duration: 0.1, vol: 0.1 }
+        };
+
+        function playSound(name) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const sound = sounds[name];
+            if (!sound) return;
+
+            if (Array.isArray(sound.freq)) {
+                sound.freq.forEach((f, i) => {
+                    setTimeout(() => playTone(f, sound.type, sound.duration, sound.vol), i * 100);
+                });
+            } else {
+                playTone(sound.freq, sound.type, sound.duration, sound.vol);
+            }
+        }
+
+        function playTone(freq, type, duration, vol) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // --- Game Engine ---
+        class Game {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.gridSize = 5;
+                this.cellSize = this.canvas.width / this.gridSize;
+
+                this.player = { x: 0, y: 0, dir: 0 };
+                this.displayPlayer = { x: 0, y: 0, dir: 0 };
+
+                this.goal = { x: 4, y: 4 };
+                this.walls = [];
+
+                this.isPlaying = false;
+                this.commandQueue = [];
+
+                this.sprites = {
+                    player: '🚀',
+                    goal: '⭐',
+                    wall: '🧱',
+                    floor: '⬛'
+                };
+
+                this.animationFrameId = null;
+            }
+
+            loadLevel(levelConfig) {
+                this.gridSize = levelConfig.gridSize || 5;
+                this.cellSize = this.canvas.width / this.gridSize;
+                this.player = { ...levelConfig.start };
+                this.displayPlayer = { ...levelConfig.start };
+                this.goal = { ...levelConfig.goal };
+                this.walls = levelConfig.walls || [];
+                this.initialState = JSON.parse(JSON.stringify(this.player));
+
+                this.draw();
+                this.isPlaying = false;
+                document.getElementById('message-overlay').classList.add('hidden');
+                document.getElementById('hint-overlay').classList.add('hidden');
+            }
+
+            reset() {
+                this.player = JSON.parse(JSON.stringify(this.initialState));
+                this.displayPlayer = JSON.parse(JSON.stringify(this.initialState));
+                this.isPlaying = false;
+                this.commandQueue = [];
+                if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
+                this.draw();
+                document.getElementById('message-overlay').classList.add('hidden');
+                if (workspace) workspace.highlightBlock(null);
+            }
+
+            draw() {
+                this.ctx.fillStyle = '#1e293b';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                for (let x = 0; x < this.gridSize; x++) {
+                    for (let y = 0; y < this.gridSize; y++) {
+                        const left = x * this.cellSize;
+                        const top = y * this.cellSize;
+                        // floor
+                        this.ctx.fillStyle = '#0b1220';
+                        this.ctx.fillRect(left + 1, top + 1, this.cellSize - 2, this.cellSize - 2);
+
+                        // walls
+                        if (this.isWall(x, y)) {
+                            this.ctx.font = `${this.cellSize * 0.6}px Arial`;
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(this.sprites.wall, left + this.cellSize / 2, top + this.cellSize / 2 + 4);
+                        }
+
+                        // goal
+                        if (this.goal.x === x && this.goal.y === y) {
+                            this.ctx.font = `${this.cellSize * 0.6}px Arial`;
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(this.sprites.goal, left + this.cellSize / 2, top + this.cellSize / 2 + 4);
+                        }
+                    }
+                }
+
+                const px = this.displayPlayer.x * this.cellSize + this.cellSize / 2;
+                const py = this.displayPlayer.y * this.cellSize + this.cellSize / 2;
+
+                this.ctx.save();
+                this.ctx.translate(px, py);
+                let rotation = this.displayPlayer.dir * 90 * Math.PI / 180;
+                this.ctx.rotate(rotation);
+                this.ctx.font = `${this.cellSize * 0.7}px Arial`;
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText(this.sprites.player, 0, 5);
+                this.ctx.restore();
+            }
+
+            isWall(x, y) {
+                return this.walls.some(w => w.x === x && w.y === y);
+            }
+
+            moveForward() {
+                let newX = this.player.x;
+                let newY = this.player.y;
+
+                if (this.player.dir === 0) newX++;
+                else if (this.player.dir === 1) newY++;
+                else if (this.player.dir === 2) newX--;
+                else if (this.player.dir === 3) newY--;
+
+                if (newX >= 0 && newX < this.gridSize &&
+                    newY >= 0 && newY < this.gridSize &&
+                    !this.isWall(newX, newY)) {
+                    this.player.x = newX;
+                    this.player.y = newY;
+                    playSound('move');
+                    return true;
+                }
+                playSound('bump');
+                return false;
+            }
+
+            turnLeft() {
+                this.player.dir = (this.player.dir + 3) % 4;
+                playSound('turn');
+            }
+
+            turnRight() {
+                this.player.dir = (this.player.dir + 1) % 4;
+                playSound('turn');
+            }
+
+            queueCommand(cmd) {
+                this.commandQueue.push({ type: 'action', cmd: cmd });
+            }
+
+            queueHighlight(blockId) {
+                this.commandQueue.push({ type: 'highlight', id: blockId });
+            }
+
+            animateTo(targetState, duration) {
+                return new Promise(resolve => {
+                    const startState = { ...this.displayPlayer };
+                    const startTime = performance.now();
+
+                    let startDir = startState.dir;
+                    let targetDir = targetState.dir;
+
+                    if (targetDir - startDir > 2) startDir += 4;
+                    if (startDir - targetDir > 2) targetDir += 4;
+
+                    const animate = (currentTime) => {
+                        const t = Math.min(1, (currentTime - startTime) / duration);
+
+                        // interpolate position
+                        this.displayPlayer.x = startState.x + (targetState.x - startState.x) * t;
+                        this.displayPlayer.y = startState.y + (targetState.y - startState.y) * t;
+
+                        // interpolate direction smoothly
+                        const dir = startDir + (targetDir - startDir) * t;
+                        this.displayPlayer.dir = ((dir % 4) + 4) % 4;
+
+                        this.draw();
+
+                        if (t < 1) this.animationFrameId = requestAnimationFrame(animate);
+                        else resolve();
+                    };
+                    this.animationFrameId = requestAnimationFrame(animate);
+                });
+            }
+
+            async runQueue() {
+                if (this.isPlaying) return;
+                this.isPlaying = true;
+
+                playSound('start');
+                await new Promise(r => setTimeout(r, 300));
+
+                const speed = document.getElementById('speed-slider').value;
+                const duration = 1000 / speed;
+
+                for (const item of this.commandQueue) {
+                    if (!this.isPlaying) break;
+
+                    if (item.type === 'highlight') {
+                        if (workspace && workspace.highlightBlock) workspace.highlightBlock(item.id);
+                        continue;
+                    }
+
+                    const cmd = item.cmd;
+
+                    if (cmd === 'move') {
+                        this.moveForward();
+                    } else if (cmd === 'turnLeft') {
+                        this.turnLeft();
+                    } else if (cmd === 'turnRight') {
+                        this.turnRight();
+                    }
+
+                    await this.animateTo(this.player, duration);
+                }
+
+                if (workspace) workspace.highlightBlock(null);
+
+                if (this.player.x === this.goal.x && this.player.y === this.goal.y) {
+                    playSound('win');
+                    confetti({
+                        particleCount: 60,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                    this.showResult(true, "Level Complete!");
+                    saveProgress(currentStageIndex + 1);
+                } else {
+                    this.showResult(false, "Not quite there yet. Try again!");
+                }
+                this.isPlaying = false;
+            }
+
+            showResult(success, message) {
+                const overlay = document.getElementById('message-overlay');
+                const title = document.getElementById('message-title');
+                const text = document.getElementById('message-text');
+                const icon = document.getElementById('message-icon');
+                const nextBtn = document.getElementById('next-btn');
+                const retryBtn = document.getElementById('retry-btn');
+                const starContainer = document.getElementById('star-container');
+
+                overlay.classList.remove('hidden');
+                title.textContent = success ? "Level Complete!" : "Try Again";
+                text.textContent = message;
+                icon.textContent = success ? "🎉" : "💥";
+
+                starContainer.innerHTML = '';
+
+                if (success) {
+                    nextBtn.classList.remove('hidden');
+                    retryBtn.classList.add('hidden');
+                    nextBtn.onclick = () => nextLevel();
+
+                    // Calculate Stars
+                    const blockCount = workspace ? workspace.getAllBlocks(false).length : 0;
+                    const optimal = levels[currentStageIndex].optimalBlocks || 5;
+                    let stars = 1;
+                    if (blockCount <= optimal) stars = 3;
+                    else if (blockCount <= optimal + 2) stars = 2;
+
+                    // Animate Stars
+                    for (let i = 0; i < 3; i++) {
+                        const el = document.createElement('div');
+                        el.textContent = '⭐';
+                        el.style.opacity = '0';
+                        el.style.transform = 'scale(0)';
+                        el.className = 'star-pop';
+                        el.style.transition = 'all 300ms ease';
+                        starContainer.appendChild(el);
+                        setTimeout(() => { el.style.opacity = '1'; el.style.transform = 'scale(1)'; }, 200 + i * 120);
+                    }
+
+                } else {
+                    nextBtn.classList.add('hidden');
+                    retryBtn.classList.remove('hidden');
+                    retryBtn.onclick = () => { overlay.classList.add('hidden'); game.reset(); };
+                }
+            }
+        }
+
+        // --- Levels Configuration ---
+        const levels = [
+            {
+                id: 1,
+                instruction: "Mission 1: Launch! Move the rocket to the star.",
+                hint: "Drag the 'Move Forward' block into the workspace and press Run.",
+                optimalBlocks: 1,
+                gridSize: 5,
+                start: { x: 1, y: 2, dir: 0 },
+                goal: { x: 3, y: 2 },
+                walls: [],
+                toolbox: `<xml><block type="move_forward"></block></xml>`
+            },
+            {
+                id: 2,
+                instruction: "Mission 2: Turn! You need to turn to reach the star.",
+                hint: "Move forward, turn left, then move forward again.",
+                optimalBlocks: 3,
+                gridSize: 5,
+                start: { x: 1, y: 3, dir: 0 },
+                goal: { x: 3, y: 1 },
+                walls: [],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                </xml>`
+            },
+            {
+                id: 3,
+                instruction: "Mission 3: Obstacles! Navigate around the space debris.",
+                hint: "Don't crash into the walls! Use turns to go around.",
+                optimalBlocks: 5,
+                gridSize: 5,
+                start: { x: 1, y: 1, dir: 1 },
+                goal: { x: 3, y: 3 },
+                walls: [{ x: 1, y: 2 }, { x: 2, y: 1 }],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                </xml>`
+            },
+            {
+                id: 4,
+                instruction: "Mission 4: The Wall. Find a way around.",
+                hint: "You might need to turn multiple times.",
+                optimalBlocks: 6,
+                gridSize: 6,
+                start: { x: 0, y: 0, dir: 0 },
+                goal: { x: 4, y: 4 },
+                walls: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 4, y: 3 }, { x: 4, y: 4 }, { x: 3, y: 4 }],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                </xml>`
+            },
+            {
+                id: 5,
+                instruction: "Mission 5: Loop! Use 'repeat' to save energy.",
+                hint: "Instead of using 4 move blocks, use 1 repeat block set to 4.",
+                optimalBlocks: 2,
+                gridSize: 5,
+                start: { x: 0, y: 2, dir: 0 },
+                goal: { x: 4, y: 2 },
+                walls: [],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+            {
+                id: 6,
+                instruction: "Mission 6: Zig Zag! Use loops to climb the stairs.",
+                hint: "Create a pattern of 'Move, Turn, Move, Turn' inside a loop.",
+                optimalBlocks: 5,
+                gridSize: 6,
+                start: { x: 0, y: 5, dir: 0 },
+                goal: { x: 5, y: 0 },
+                walls: [
+                    { x: 0, y: 4 }, { x: 1, y: 5 },
+                    { x: 1, y: 3 }, { x: 2, y: 4 },
+                    { x: 2, y: 2 }, { x: 3, y: 3 },
+                    { x: 3, y: 1 }, { x: 4, y: 2 },
+                    { x: 4, y: 0 }, { x: 5, y: 1 }
+                ],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+            {
+                id: 7,
+                instruction: "Mission 7: The Spiral. Don't get dizzy!",
+                hint: "This is a long path. Can you find a repeating pattern?",
+                optimalBlocks: 6,
+                gridSize: 7,
+                start: { x: 0, y: 0, dir: 0 },
+                goal: { x: 3, y: 3 },
+                walls: [
+                    { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 },
+                    { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 },
+                    { x: 4, y: 5 }, { x: 3, y: 5 }, { x: 2, y: 5 }, { x: 1, y: 5 },
+                    { x: 1, y: 4 }, { x: 1, y: 3 }, { x: 1, y: 2 }
+                ],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+            {
+                id: 8,
+                instruction: "Mission 8: The Maze. Find the exit.",
+                hint: "Plan your path carefully before placing blocks.",
+                optimalBlocks: 15,
+                gridSize: 8,
+                start: { x: 0, y: 7, dir: 0 },
+                goal: { x: 7, y: 0 },
+                walls: [
+                    { x: 1, y: 7 }, { x: 1, y: 6 }, { x: 1, y: 5 }, { x: 1, y: 4 },
+                    { x: 3, y: 7 }, { x: 3, y: 6 }, { x: 3, y: 5 }, { x: 3, y: 4 },
+                    { x: 5, y: 7 }, { x: 5, y: 6 }, { x: 5, y: 5 }, { x: 5, y: 4 },
+                    { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 2 }, { x: 6, y: 2 }
+                ],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+            {
+                id: 9,
+                instruction: "Mission 9: Backtrack. You might need to turn around.",
+                hint: "Turning right twice makes a U-turn!",
+                optimalBlocks: 10,
+                gridSize: 6,
+                start: { x: 0, y: 2, dir: 0 },
+                goal: { x: 0, y: 3 },
+                walls: [
+                    { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 1, y: 4 }, { x: 1, y: 5 },
+                    { x: 2, y: 2 }, { x: 2, y: 3 },
+                    { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 4 }, { x: 3, y: 5 },
+                    { x: 4, y: 2 }, { x: 4, y: 3 }
+                ],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+            {
+                id: 10,
+                instruction: "Mission 10: The Gauntlet. Final Challenge!",
+                hint: "Good luck! Use everything you've learned.",
+                optimalBlocks: 20,
+                gridSize: 10,
+                start: { x: 0, y: 0, dir: 0 },
+                goal: { x: 9, y: 9 },
+                walls: [
+                    { x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }, { x: 2, y: 4 },
+                    { x: 5, y: 9 }, { x: 5, y: 8 }, { x: 5, y: 7 }, { x: 5, y: 6 }, { x: 5, y: 5 },
+                    { x: 8, y: 0 }, { x: 8, y: 1 }, { x: 8, y: 2 }, { x: 8, y: 3 }, { x: 8, y: 4 }
+                ],
+                toolbox: `<xml>
+                    <block type="move_forward"></block>
+                    <block type="turn_left"></block>
+                    <block type="turn_right"></block>
+                    <block type="controls_repeat_ext"></block>
+                </xml>`
+            },
+        ];
+
+        // --- Initialization ---
+        // Global state
+        let workspace = null;
+        let game = null;
+        let currentStageIndex = 0;
+        let maxUnlockedStage = 0;
+
+        // Helper: robust XML parser for different Blockly versions
+        function parseXmlText(xmlText) {
+            // Prefer Blockly-provided helpers when available
+            try {
+                if (typeof Blockly !== 'undefined') {
+                    if (Blockly.Xml && typeof Blockly.Xml.textToDom === 'function') {
+                        return Blockly.Xml.textToDom(xmlText);
+                    }
+                    if (Blockly.utils && Blockly.utils.xml && typeof Blockly.utils.xml.textToDom === 'function') {
+                        return Blockly.utils.xml.textToDom(xmlText);
+                    }
+                }
+            } catch (e) {
+                console.warn('Blockly XML helper threw, falling back to DOMParser', e);
+            }
+
+            // Fallback to browser DOMParser
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(xmlText, 'text/xml');
+                return doc;
+            } catch (e) {
+                console.error('Failed to parse XML text', e);
+                throw e;
+            }
+        }
+
+        // Helper: register JS generators across Blockly builds (logs which target used)
+        function registerGenerator(name, fn) {
+            try {
+                let registered = false;
+                let target = null;
+
+                if (typeof Blockly !== 'undefined') {
+                    // Common global generator object
+                    if (Blockly.JavaScript && typeof Blockly.JavaScript === 'object') {
+                        Blockly.JavaScript[name] = fn;
+                        registered = true;
+                        target = 'Blockly.JavaScript';
+                    }
+
+                    // Some builds expose a JavaScriptGenerator namespace
+                    if (Blockly.JavaScriptGenerator && typeof Blockly.JavaScriptGenerator === 'object') {
+                        Blockly.JavaScriptGenerator[name] = fn;
+                        registered = true;
+                        target = target || 'Blockly.JavaScriptGenerator';
+                    }
+
+                    // Newer API: Blockly.Generator.get('JavaScript')
+                    if (Blockly.Generator && typeof Blockly.Generator.get === 'function') {
+                        const gen = Blockly.Generator.get('JavaScript');
+                        if (gen && typeof gen === 'object') {
+                            gen[name] = fn;
+                            registered = true;
+                            target = target || 'Blockly.Generator.get("JavaScript")';
+                        }
+                    }
+                }
+
+                if (!registered) {
+                    // Last resort: create a global JavaScript generator object
+                    window.Blockly = window.Blockly || {};
+                    window.Blockly.JavaScript = window.Blockly.JavaScript || {};
+                    window.Blockly.JavaScript[name] = fn;
+                    registered = true;
+                    target = 'fallback Blockly.JavaScript';
+                    console.warn('Generator for', name, 'registered on fallback Blockly.JavaScript');
+                }
+
+                // Keep a global registry for fallback generation
+                window.__registeredGenerators = window.__registeredGenerators || {};
+                window.__registeredGenerators[name] = fn;
+                console.log('registerGenerator:', name, '->', target);
+            } catch (e) {
+                console.warn('registerGenerator failed for', name, e);
+            }
+        }
+
+        // Fallback code generator that walks top-level blocks and next chains
+        function fallbackGenerateCode(ws) {
+            if (!ws) return '';
+            let code = '';
+            try {
+                const tops = ws.getTopBlocks(true);
+                for (const top of tops) {
+                    let b = top;
+                    while (b) {
+                        const type = b.type;
+                        const gen = window.__registeredGenerators && window.__registeredGenerators[type];
+                        if (typeof gen === 'function') {
+                            try { code += gen(b); } catch (e) { console.warn('Fallback generator error for', type, e); code += '// err gen ' + type + '\n'; }
+                        } else {
+                            // try any Blockly generator as last resort
+                            try {
+                                if (Blockly && Blockly.JavaScript && typeof Blockly.JavaScript[type] === 'function') {
+                                    code += Blockly.JavaScript[type](b);
+                                } else if (Blockly && Blockly.Generator && typeof Blockly.Generator.get === 'function') {
+                                    const gen = Blockly.Generator.get('JavaScript');
+                                    if (gen && typeof gen[type] === 'function') code += gen[type](b);
+                                    else {
+                                        console.warn('No generator found for', type);
+                                        code += '// missing generator for ' + type + '\n';
+                                    }
+                                } else {
+                                    console.warn('No generator found for', type);
+                                    code += '// missing generator for ' + type + '\n';
+                                }
+                            } catch (e) { console.warn('Error invoking Blockly generator for', type, e); code += '// err blk gen ' + type + '\n'; }
+                        }
+                        b = b.getNextBlock && b.getNextBlock();
+                    }
+                }
+            } catch (e) {
+                console.error('fallbackGenerateCode failed', e);
+            }
+            return code;
+        }
+
+        // Initialize Blockly, define simple blocks and JS generators
+        function initBlockly() {
+            console.log('initBlockly called');
+            console.log('Blockly available:', typeof Blockly !== 'undefined');
+            
+            // Define custom blocks BEFORE creating workspace
+            // Move Forward block
+            Blockly.Blocks['move_forward'] = {
+                init: function () {
+                    this.appendDummyInput().appendField('Move Forward');
+                    this.setPreviousStatement(true, null);
+                    this.setNextStatement(true, null);
+                    this.setColour(160);
+                    this.setTooltip('Move the player forward one cell');
+                }
+            };
+            const gen_move_forward = function (block) {
+                const id = block.id;
+                // Queue a highlight action followed by the move action so highlighting
+                // happens in sync with the game's command queue (not during eval).
+                const code = "game.queueHighlight('" + id + "'); game.queueCommand('move');\n";
+                return code;
+            };
+            registerGenerator('move_forward', gen_move_forward);
+
+            // Turn Left block
+            Blockly.Blocks['turn_left'] = {
+                init: function () {
+                    this.appendDummyInput().appendField('Turn Left');
+                    this.setPreviousStatement(true, null);
+                    this.setNextStatement(true, null);
+                    this.setColour(230);
+                    this.setTooltip('Turn the player left');
+                }
+            };
+            const gen_turn_left = function (block) {
+                const id = block.id;
+                return "game.queueHighlight('" + id + "'); game.queueCommand('turnLeft');\n";
+            };
+            registerGenerator('turn_left', gen_turn_left);
+
+            // Turn Right block
+            Blockly.Blocks['turn_right'] = {
+                init: function () {
+                    this.appendDummyInput().appendField('Turn Right');
+                    this.setPreviousStatement(true, null);
+                    this.setNextStatement(true, null);
+                    this.setColour(230);
+                    this.setTooltip('Turn the player right');
+                }
+            };
+            const gen_turn_right = function (block) {
+                const id = block.id;
+                return "game.queueHighlight('" + id + "'); game.queueCommand('turnRight');\n";
+            };
+            registerGenerator('turn_right', gen_turn_right);
+
+            // Create the workspace with the first level's toolbox
+            try {
+                const toolboxXml = parseXmlText(levels[0].toolbox);
+                console.log('Toolbox XML parsed');
+                
+                const blocklyDiv = document.getElementById('blocklyDiv');
+                console.log('blocklyDiv element found:', blocklyDiv !== null);
+                
+                workspace = Blockly.inject('blocklyDiv', {
+                    toolbox: toolboxXml,
+                    grid: { spacing: 20, length: 2, colour: '#ccc', snap: true },
+                    trashcan: true
+                });
+                console.log('Blockly workspace created:', workspace !== null);
+                // Re-register generators after workspace creation to ensure they are present
+                try {
+                    registerGenerator('move_forward', gen_move_forward);
+                    registerGenerator('turn_left', gen_turn_left);
+                    registerGenerator('turn_right', gen_turn_right);
+                    console.log('Re-registered generators after inject');
+                } catch (e) { console.warn('Could not re-register generators', e); }
+                // Keep the generated JS preview in sync with workspace changes.
+                try {
+                    workspace.addChangeListener(() => {
+                        const code = Blockly.JavaScript.workspaceToCode(workspace);
+                        const display = document.getElementById('code-display');
+                        if (display) display.textContent = code;
+                        Prism && Prism.highlightElement && Prism.highlightElement(display);
+                    });
+                } catch (e) { console.warn('Could not attach workspace listener', e); }
+            } catch (e) {
+                console.error('Error initializing Blockly:', e);
+            }
+        }
+
+        // Load a level by index and update UI
+        function loadLevel(index) {
+            if (index < 0 || index >= levels.length) return;
+            currentStageIndex = index;
+            const level = levels[index];
+
+            document.getElementById('current-stage').textContent = level.id;
+            document.getElementById('level-instruction').textContent = level.instruction;
+            document.getElementById('hint-text').textContent = level.hint || 'No hint available for this level.';
+
+            document.getElementById('prev-level').disabled = index === 0;
+            document.getElementById('next-level').disabled = index === levels.length - 1 || index >= maxUnlockedStage;
+
+            if (game) game.loadLevel(level);
+
+            // Update toolbox: parse the XML and inject it
+            if (workspace) {
+                try {
+                    const toolboxXml = parseXmlText(level.toolbox);
+                    workspace.updateToolbox(toolboxXml);
+                } catch (e) { console.warn('Toolbox update failed', e); }
+                workspace.clear();
+            }
+        }
+
+        function nextLevel() {
+            loadLevel(currentStageIndex + 1);
+        }
+
+        function saveProgress(stageIndex) {
+            if (stageIndex > maxUnlockedStage) {
+                maxUnlockedStage = stageIndex;
+                localStorage.setItem('brokly_max_stage', maxUnlockedStage);
+                document.getElementById('next-level').disabled = currentStageIndex >= maxUnlockedStage;
+            }
+        }
+
+        function loadProgress() {
+            const saved = localStorage.getItem('brokly_max_stage');
+            if (saved) {
+                maxUnlockedStage = parseInt(saved);
+            }
+        }
+
+        // Event Listeners
+        window.addEventListener('load', () => {
+            game = new Game('gameCanvas');
+            initBlockly();
+            loadProgress();
+            loadLevel(0);
+
+            document.getElementById('run-btn').addEventListener('click', () => {
+                game.reset();
+                let code = '';
+                try {
+                    // Preferred code path
+                    code = Blockly.JavaScript.workspaceToCode(workspace);
+                } catch (e) {
+                    console.warn('workspaceToCode failed, using fallbackGenerateCode', e);
+                    code = fallbackGenerateCode(workspace);
+                }
+
+                try {
+                    eval(code);
+                    game.runQueue();
+                } catch (e) { console.error('Error executing generated code', e); alert('Error in code! See console.'); }
+            });
+
+            document.getElementById('reset-btn').addEventListener('click', () => {
+                game.reset();
+            });
+
+            document.getElementById('prev-level').addEventListener('click', () => {
+                loadLevel(currentStageIndex - 1);
+            });
+
+            document.getElementById('next-level').addEventListener('click', () => {
+                loadLevel(currentStageIndex + 1);
+            });
+
+            document.getElementById('sound-toggle').addEventListener('click', (e) => {
+                soundEnabled = !soundEnabled;
+                e.target.textContent = soundEnabled ? '🔊' : '🔇';
+            });
+
+            document.getElementById('reset-progress').addEventListener('click', () => {
+                if (confirm("Reset all progress?")) {
+                    localStorage.removeItem('brokly_max_stage');
+                    maxUnlockedStage = 0;
+                    loadLevel(0);
+                }
+            });
+
+            document.getElementById('hint-btn').addEventListener('click', () => {
+                document.getElementById('hint-overlay').classList.remove('hidden');
+            });
+
+            // View Toggles
+            const viewBlocks = document.getElementById('view-blocks');
+            const viewCode = document.getElementById('view-code');
+            const workspaceDiv = document.getElementById('view-workspace');
+            const codeDiv = document.getElementById('view-javascript');
+
+            viewBlocks.addEventListener('click', () => {
+                workspaceDiv.classList.remove('hidden');
+                codeDiv.classList.add('hidden');
+                viewBlocks.classList.add('bg-blue-600', 'text-white');
+                viewBlocks.classList.remove('text-slate-400');
+                viewCode.classList.remove('bg-blue-600', 'text-white');
+                viewCode.classList.add('text-slate-400');
+            });
+
+            viewCode.addEventListener('click', () => {
+                workspaceDiv.classList.add('hidden');
+                codeDiv.classList.remove('hidden');
+                // Populate the JS preview when opening the code view
+                try {
+                    const code = Blockly.JavaScript.workspaceToCode(workspace);
+                    document.getElementById('code-display').textContent = code;
+                    Prism && Prism.highlightElement && Prism.highlightElement(document.getElementById('code-display'));
+                } catch (e) { console.warn('Could not populate code view', e); }
+                viewCode.classList.add('bg-blue-600', 'text-white');
+                viewCode.classList.remove('text-slate-400');
+                viewBlocks.classList.remove('bg-blue-600', 'text-white');
+                viewBlocks.classList.add('text-slate-400');
+            });
+
+            if (window.elementSdk) {
+                window.elementSdk.init({
+                    defaultConfig: { app_title: "Brokly" },
+                    onConfigChange: (config) => { }
+                });
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            Blockly.svgResize(workspace);
+        });
+
+    </script>
+</body>
+
+</html>
